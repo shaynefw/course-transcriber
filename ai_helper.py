@@ -133,7 +133,7 @@ def today() -> str:
 def stub_text(L: dict) -> str:
     m, lid = material(L), lesson_id(L["title"], L["rel"])
     w = [f"---", f"lesson: {L['title']}", f"id: {lid}", f"source: {L['rel']}", "status: not-started   # not-started | in-progress | done",
-         f"updated: {today()}", "---", f"# {lid} · {L['title']}", "",
+         f"updated: {today()}", f"screenshots_viewed: 0 of {max((v['images'] for v in m['snapshots'].values()), default=0)}   # study passes: look at 50% or more", "---", f"# {lid} · {L['title']}", "",
          "## Where the material is (paths relative to the Transcriber folder)"]
     if "transcript" in m:
         w += [f"- transcript (clean text): {m['transcript']}", f"- timestamps ([VISUAL] lines mark something on screen): {m['timestamps']}", f"- visual cues only: {m['cues']}"]
@@ -146,7 +146,7 @@ def stub_text(L: dict) -> str:
             w.append(f"- snapshots, {label.lower()} set ({m['snapshots'][name]['images']} images): {m['snapshots'][name]['dir']}  (list: {m['snapshots'][name]['dir']}_snapshots.txt)")
     w += ["", "## Summary", "<!-- 3-5 lines: what this lesson teaches -->", "",
           "## Key rules, definitions and numbers", "<!-- one bullet each; end with the source, e.g. [00:04:37] or image 00-04-37.jpg -->", "",
-          "## What the screenshots showed", "<!-- images you actually looked at: file name and what it shows -->", "",
+          "## What the screenshots showed", "<!-- images you actually opened (aim for 50% or more of the set): file name and what it shows -->", "",
           "## Still to check / open questions", ""]
     return "\n".join(w)
 
@@ -263,8 +263,14 @@ check or answer questions about this material.
 1. Start by reading `LIBRARY.md` (only the parts you need) and `findings/_INDEX.md`. Do NOT open every file.
 2. For a lesson: open its findings file first. If its status is `done`, rely on the notes and open the transcript only to verify a detail or quote.
 3. Read the transcript in order (`.timestamps.txt`, or the module bundle when covering a whole module). Don't paste large parts of it into your replies.
-4. Look at screenshots where it matters: at every `[VISUAL]` line, and whenever the speaker says things like "as you can see", "right here", "this line". Use the
-   timestamp to pick the nearest `HH-MM-SS.jpg`, or read `_snapshots.txt` to see which image goes with which sentence. Look at the image itself; don't guess from the words.
+4. Look at the screenshots. **For a study pass, look at AT LEAST 50% of a lesson's screenshots** (more for lessons that are mostly charts or diagrams), not just a few.
+   - Use the best set that exists (`snapshots-combined/`, else `snapshots-visual/`, else `snapshots/`). Count its images first (`ls <folder> | wc -l`).
+   - Start with every `_VISUAL` image and every image next to a `[VISUAL]` line or a phrase like "as you can see", "right here", "this line".
+     Then add images spread evenly through the rest of the lesson (for example every 2nd image) until you have opened at least half of the set, so no long stretch goes unseen.
+   - Use `_snapshots.txt` to see which spoken line goes with which image. Open the image itself and describe what is on it; never guess from the words.
+   - Work in batches (about 10-20 images), write what you saw into the findings file after each batch, then move on. You don't need to keep old images in your head.
+   - Record the coverage in the findings header as `screenshots_viewed: N of M` (and the percentage). Only count images you really opened.
+   - If you can't reach 50% (for example you are running out of room), say so plainly, keep the lesson `status: in-progress` and list what is left under "Still to check". Never mark a lesson `done` with less than 50% viewed, and never claim you viewed images you did not open.
 5. To find something by keyword: `grep -rin "keyword" transcripts/<course>/ --include='*.timestamps.txt'`, then go to those timestamps.
 6. Write down what you learn as you go (below) instead of keeping it in the conversation.
 
@@ -288,12 +294,13 @@ id: <ID>
 source: <course>/<module>/<lesson>        # path without extension, as in LIBRARY.md
 status: in-progress                      # not-started | in-progress | done
 updated: YYYY-MM-DD
+screenshots_viewed: N of M               # at least 50% of the lesson's screenshots for a study pass
 ---
 # <ID> · <lesson title>
 ## Where the material is        (paths relative to the root folder)
 ## Summary                       (3-5 lines)
 ## Key rules, definitions and numbers
-## What the screenshots showed   (image file name + what it shows)
+## What the screenshots showed   (image file name + what it shows; cover at least half of them)
 ## Still to check / open questions
 ```
 
@@ -308,12 +315,16 @@ updated: YYYY-MM-DD
 TASKS = {
     "study": ("STUDY AND LEARN",
               "Learn this material thoroughly and keep notes so we never have to redo the work. Go lesson by lesson, in order. For each lesson: "
-              "create or open its findings file, read the transcript, look at the screenshots wherever the transcript has [VISUAL] markers, and "
-              "record concise findings (rules, definitions, numbers, examples, and what the screenshots showed). When a lesson is finished set "
-              "`status: done`. After each module run the index command and give me a short summary (10 lines max)."),
+              "create or open its findings file, read the transcript, then go through the screenshots: open AT LEAST 50% of each lesson's images "
+              "(all the _VISUAL ones and those at [VISUAL] markers first, then spread evenly through the rest so nothing long goes unseen), in batches, "
+              "and record concise findings (rules, definitions, numbers, examples, and what the screenshots showed). Note `screenshots_viewed: N of M` in the "
+              "findings header, counting only images you really opened. Set `status: done` only when at least 50% were viewed; otherwise leave it in-progress and "
+              "say what is left. After each module run the index command and give me a short summary (10 lines max)."),
     "resume": ("CONTINUE FROM YOUR NOTES",
                "Continue where you left off. Read the findings index, pick the lessons in my focus that are not-started or in-progress, and carry on "
-               "as in a normal study pass. Do not re-read transcripts for lessons already marked done unless I ask. Tell me what's left when you stop."),
+               "as in a normal study pass, including the screenshot rule: open at least 50% of each lesson's images and record `screenshots_viewed: N of M`. "
+               "A lesson marked in-progress because it is under 50% viewed counts as unfinished: finish its screenshots first. "
+               "Do not re-read transcripts for lessons already marked done unless I ask. Tell me what's left when you stop."),
     "ask": ("ANSWER FROM THE MATERIAL",
             "Answer my questions using only this material. Check your findings first; open the transcripts or screenshots only to verify specifics. "
             "Cite timestamps and image names, and say plainly when the material doesn't cover something. Wait for my question after you've oriented yourself."),
