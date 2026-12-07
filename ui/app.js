@@ -598,9 +598,9 @@ function deleteOptions(x) {
   }
   return opts;
 }
-async function openDelete(x) {
+async function openDelete(x, preset) {                     /* preset: {title, opts} for a hand-picked set of lessons (MY FOLDERS) */
   if (ST && ST.running) { toast("A JOB IS RUNNING. STOP IT OR WAIT FOR IT TO FINISH FIRST.", true); return; }
-  const isLesson = x.title !== undefined, title = isLesson ? x.title : x.label, opts = deleteOptions(x);
+  const isLesson = !preset && x.title !== undefined, title = preset ? preset.title : isLesson ? x.title : x.label, opts = preset ? preset.opts : deleteOptions(x);
   if (!opts.length) { toast("NOTHING TO DELETE HERE.", true); return; }
   const d = modal(`<h2>DELETE FILES</h2><p class="hint top0"><b>${esc(title)}</b><br>Choose what to delete. Your original videos are never touched.</p>
     <div id="opts">${opts.map((o, i) => `<label class="opt"><input type="checkbox" data-i="${i}"><span>${esc(o.label)}</span><span class="sz" id="sz${i}">…</span></label>`).join("")}</div>

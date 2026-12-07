@@ -150,6 +150,22 @@ function moveGroup(course, path, lessons) {            /* a whole channel or mod
     .then(r => { if (r) applyAssign([key], r.value); });
 }
 
+/* Delete the files of several hand-picked lessons. Same safe flow as DELETE… on a lesson: choose kinds, then type DELETE. */
+function deleteLessons(rels) {
+  const ls = rels.map(r => LES[r]).filter(Boolean);
+  if (!ls.length) return;
+  const SETN = { all: "OVERVIEW", visual: "VISUAL-ONLY", combined: "COMBINED" }, opts = [];
+  const add = (key, label, part, has) => {
+    const items = ls.filter(has).map(l => ({ kind: "lesson", rel: l.rel, parts: [part] }));
+    if (items.length) opts.push({ key, label: `${label} · ${items.length} OF ${ls.length} LESSONS`, items });
+  };
+  add("transcript", "TRANSCRIPT FILES (.txt, timestamps, visual cues)", "transcript", l => l.transcript);
+  ["all", "visual", "combined"].forEach(s => add("snap-" + s, "SNAPSHOTS: " + SETN[s], "snap-" + s, l => l.snaps[s]));
+  add("download", "DOWNLOADED VIDEO FILES", "download", l => l.download);
+  if (!opts.length) { toast("NOTHING TO DELETE FOR THOSE LESSONS.", true); return; }
+  openDelete({}, { title: `${ls.length} SELECTED LESSON${ls.length === 1 ? "" : "S"}: ` + ls.slice(0, 3).map(l => l.title).join(", ") + (ls.length > 3 ? " …" : ""), opts });
+}
+
 /* ------------------------------------------------------------ tree (left side) */
 function renderFoldTree() {
   const el = $("#tree"), out = [], isSel = id => SEL && ((SEL.t === "mf" && SEL.id === id) || (SEL.t === "lesson" && (PLACE[SEL.rel] || "_") === id));
@@ -204,7 +220,7 @@ function renderMF(sel) {
     <div class="stat4"><div><small>LESSONS HERE</small><b>${mine.length}</b></div>${un ? "" : `<div><small>IN SUBFOLDERS</small><b>${deep}</b></div>`}<div><small>TRANSCRIBED</small><b>${tr.length}</b></div><div><small>WORDS</small><b>${num(words)}</b></div></div>
     ${un ? '<p class="hint top0">Lessons you have not put in a folder yet. Tick some, then MOVE SELECTED, or drag them onto a folder on the left.</p>' : `<div class="toolbar">${folderBtns}</div>`}
     ${subs.length ? `<div class="rows mfsub">${subs.map(k => `<div class="rw" data-f="${k.id}" data-fid="${k.id}"><span class="t">▣ ${esc(k.name)}</span><span class="m">${countShown(k.id)} LESSONS${kidsOf(k.id).length ? " · " + kidsOf(k.id).length + " SUBFOLDERS" : ""}</span></div>`).join("")}</div>` : ""}
-    ${here.length ? `<div class="toolbar mfbar"><label class="chk"><input type="checkbox" id="mfAll"><span>SELECT ALL</span></label><span class="hint nm" id="mfCnt"></span><span class="grow"></span><button class="btn small primary" id="mfMove" disabled>MOVE SELECTED…</button></div>` : ""}
+    ${here.length ? `<div class="toolbar mfbar"><label class="chk"><input type="checkbox" id="mfAll"><span>SELECT ALL</span></label><span class="hint nm" id="mfCnt"></span><span class="grow"></span><button class="btn small danger" id="mfDelSel" disabled title="Delete the files of the ticked lessons (you choose which kinds next)">DELETE SELECTED…</button><button class="btn small primary" id="mfMove" disabled>MOVE SELECTED…</button></div>` : ""}
     <div id="mfBody" class="mfbody">${rows.join("") || (FILTER ? '<div class="placeholder small">NO LESSONS HERE MATCH THE FILTER.</div>' : `<div class="placeholder small">${un ? "EVERYTHING IS SORTED INTO A FOLDER." : "NOTHING IN THIS FOLDER YET.<br>OPEN BY CHANNEL, OR UNSORTED, AND MOVE LESSONS HERE."}</div>`)}</div>`;
   const body = $("#mfBody");
   const groupRels = g => { const p = JSON.parse(g); return here.filter(l => l.course === p[1] && (p[0] === "c" || l.module_path === p[2])).map(l => l.rel); };
@@ -212,7 +228,7 @@ function renderMF(sel) {
     $$(".mfl", body).forEach(r => r.querySelector("input").checked = MSEL.has(r.dataset.r));
     $$(".mfg", body).forEach(h => { const rs = groupRels(h.dataset.g), n = rs.filter(r => MSEL.has(r)).length, i = h.querySelector("input"); i.checked = n > 0 && n === rs.length; i.indeterminate = n > 0 && n < rs.length; });
     const all = $("#mfAll"); if (all) { all.checked = here.length > 0 && MSEL.size === here.length; all.indeterminate = MSEL.size > 0 && MSEL.size < here.length; }
-    const c = $("#mfCnt"), b = $("#mfMove"); if (c) c.textContent = MSEL.size ? `${MSEL.size} SELECTED` : `${here.length} LESSON${here.length === 1 ? "" : "S"}`; if (b) b.disabled = !MSEL.size;
+    const c = $("#mfCnt"), b = $("#mfMove"); if (c) c.textContent = MSEL.size ? `${MSEL.size} SELECTED` : `${here.length} LESSON${here.length === 1 ? "" : "S"}`; if (b) b.disabled = !MSEL.size; const ds = $("#mfDelSel"); if (ds) ds.disabled = !MSEL.size || !!(ST && ST.running);
   };
   sync();
   body.onchange = e => {
@@ -223,6 +239,7 @@ function renderMF(sel) {
   body.onclick = e => { const o = e.target.closest("[data-open]"); if (o) { SEL = { t: "lesson", rel: o.dataset.open }; V.tab = null; renderTree(); renderView(); window.scrollTo(0, 0); } };
   if ($("#mfAll")) $("#mfAll").onchange = e => { here.forEach(l => e.target.checked ? MSEL.add(l.rel) : MSEL.delete(l.rel)); sync(); };
   if ($("#mfMove")) $("#mfMove").onclick = () => moveLessons([...MSEL]);
+  if ($("#mfDelSel")) $("#mfDelSel").onclick = () => deleteLessons([...MSEL]);
   $$("#fview .mfsub .rw").forEach(r => r.onclick = () => gotoFolder(r.dataset.f));
   if (!un) {
     $("#mfAi").onclick = () => { const rels = [id].concat([...descendants(id)]).flatMap(x => (INF[x] || []).map(l => l.rel)); if (!rels.length) { toast("THIS FOLDER HAS NO LESSONS YET.", true); return; } copyAiPrompt({ rels, label: pathName(id) + " (and its subfolders)" }); };

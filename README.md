@@ -138,6 +138,7 @@ On the left is the library: **course → module → lesson**, with a filter box 
 
 - **Make folders:** **+ NEW FOLDER** (highlight a folder first to make a subfolder), then **Rename**, **Move folder…** or **Delete folder…** from the folder's page.
 - **Move lessons in:** open **UNSORTED** (everything you haven't filed yet) or any folder, tick lessons, a module or a whole channel, and press **Move selected…**. You can also drag lessons, modules, channels or folders onto a folder in the left list. On a phone, use the button. **Move to folder…** also sits on every lesson, module and course page in BY CHANNEL.
+- **Delete files of several lessons at once:** tick them in a folder (or UNSORTED) and press **Delete selected…**. It uses the same safe delete as below: you choose what to delete (transcripts, each snapshot set, downloaded videos), see the file count and size, then type `DELETE`. Deleting a folder itself still only removes the folder.
 - **Whole channels follow:** if you move every lesson of a channel (or module), the dialog offers to also put *future* lessons from it in the same folder, so new transcripts land where you expect.
 - **Only labels change.** Folders are saved in `my-folders.json` (not committed to git). No transcript, snapshot or video is moved, renamed or deleted, and the tool's scripts and your AI keep using the normal paths. Deleting a folder never deletes lessons: they move up one level, or to UNSORTED. To start over, delete `my-folders.json`.
 
