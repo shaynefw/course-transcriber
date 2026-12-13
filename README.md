@@ -126,6 +126,8 @@ Lessons that already have a transcript are skipped, so you can stop and resume a
 ### 3 SNAPSHOTS
 See [Snapshot presets and modes](#snapshot-presets-and-modes). It has the same kind of selection list as TRANSCRIBE, showing which videos are still waiting for the chosen kind of snapshot (with **Redo** ticked, finished ones become selectable again). Best done *after* transcribing, because the cue moments come from the transcript.
 
+**Just download (no transcribing).** In **SOURCES → Web videos**, switch from **STUDY IT** to **JUST DOWNLOAD** to keep music or a video without processing it. Choose **M4A** or **MP3** (audio only) or **MP4** video. Files are saved to `Downloads/Transcriber Downloads/` (playlists get their own folder) and listed on the same page with **Show in Finder**. Instagram often refuses or wants a login, so some links there will fail. If you just updated the tool, quit and reopen the panel first. Only download what you're allowed to keep.
+
 ### 4 FILES: browse, read and manage the results
 This is where you look at what the tool produced, without opening Finder. A storage bar at the top shows how much space transcripts, snapshots and downloads use.
 
@@ -139,7 +141,7 @@ On the left is the library: **course → module → lesson**, with a filter box 
 - **Make folders:** **+ NEW FOLDER** (highlight a folder first to make a subfolder), then **Rename**, **Move folder…** or **Delete folder…** from the folder's page.
 - **Move lessons in:** open **UNSORTED** (everything you haven't filed yet) or any folder, tick lessons, a module or a whole channel, and press **Move selected…**. You can also drag lessons, modules, channels or folders onto a folder in the left list. On a phone, use the button. **Move to folder…** also sits on every lesson, module and course page in BY CHANNEL.
 - **Delete files of several lessons at once:** tick them in a folder (or UNSORTED) and press **Delete selected…**. It uses the same safe delete as below: you choose what to delete (transcripts, each snapshot set, downloaded videos), see the file count and size, then type `DELETE`. Deleting a folder itself still only removes the folder.
-- **Whole channels follow:** if you move every lesson of a channel (or module), the dialog offers to also put *future* lessons from it in the same folder, so new transcripts land where you expect.
+- **Whole channels follow:** if you move every lesson of a channel (or module), the dialog offers to also put *future* lessons from it in the same folder, so new transcripts land where you expect. Single files and one-off web videos are not channels: new ones always arrive in **UNSORTED**.
 - **Only labels change.** Folders are saved in `my-folders.json` (not committed to git). No transcript, snapshot or video is moved, renamed or deleted, and the tool's scripts and your AI keep using the normal paths. Deleting a folder never deletes lessons: they move up one level, or to UNSORTED. To start over, delete `my-folders.json`.
 
 **Showing files in Finder is optional.** Every view has a **Show in Finder** button, but you never need it to read or manage the files.

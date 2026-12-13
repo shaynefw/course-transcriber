@@ -23,6 +23,8 @@ MAX_DEPTH = 8
 MAX_FOLDERS = 500
 _lock = threading.Lock()
 KEY_RE = re.compile(r"^[clm]:.{1,900}$", re.S)
+# Catch-all sources, not real channels: they never get a "future lessons follow" label, so new items arrive UNSORTED.
+CATCHALL = {"c:Single files", "c:Web videos", "m:Web videos/Single videos"}
 
 
 def _blank():
@@ -36,6 +38,8 @@ def _load():
             return _blank()
         d.setdefault("folders", {})
         d.setdefault("assign", {})
+        for k in CATCHALL:                  # drop such labels saved by earlier versions
+            d["assign"].pop(k, None)
         return d
     except (OSError, ValueError):
         return _blank()
@@ -205,7 +209,7 @@ def _tidy(d):
 def assign(keys, fid):
     fid = fid or None
     keys = [str(k) for k in (keys or [])]
-    if not keys or len(keys) > 5000 or any(not KEY_RE.match(k) for k in keys):
+    if not keys or len(keys) > 5000 or any(not KEY_RE.match(k) or k in CATCHALL for k in keys):
         raise ValueError("Nothing valid to move.")
     with _lock:
         d = _load()

@@ -6,6 +6,8 @@
 const NAT = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const MSEL = new Set();                 /* lessons ticked in the folder pane */
 let MFID = null, DRAG = null;
+/* catch-all sources, not real channels: new single files / one-off web videos must arrive in UNSORTED (mirrors organizer.py) */
+const CATCHALL = new Set(["c:Single files", "c:Web videos", "m:Web videos/Single videos"]);
 const allLessons = () => Object.values(LES);
 
 /* ------------------------------------------------------------ placement */
@@ -36,13 +38,13 @@ function compress(rels) {
   Object.keys(byC).forEach(c => {
     const ls = byC[c], picked = ls.filter(l => sel.has(l.rel));
     if (!picked.length) return;
-    if (c !== "" && picked.length === ls.length) { keys.push("c:" + c); wholes.push(c); return; }
+    if (c !== "" && !CATCHALL.has("c:" + c) && picked.length === ls.length) { keys.push("c:" + c); wholes.push(c); return; }
     const byM = groupBy(ls, l => l.module_path);
     Object.keys(byM).forEach(p => {
       const ms = byM[p], pk = ms.filter(l => sel.has(l.rel));
       if (!pk.length) return;
       const nested = Object.keys(byM).some(q => q !== p && q.startsWith(p + "/"));
-      if (c !== "" && p !== "" && !nested && pk.length === ms.length) { keys.push("m:" + c + "/" + p); wholes.push(c + " / " + ms[0].module); }
+      if (c !== "" && p !== "" && !nested && !CATCHALL.has("m:" + c + "/" + p) && pk.length === ms.length) { keys.push("m:" + c + "/" + p); wholes.push(c + " / " + ms[0].module); }
       else pk.forEach(l => keys.push("l:" + l.rel));
     });
   });
@@ -140,7 +142,7 @@ async function moveLessons(rels) {
   if (r) applyAssign(r.keep ? plan.keys : plan.lessonKeys, r.value);
 }
 function moveGroup(course, path, lessons) {            /* a whole channel or module from the BY CHANNEL view */
-  const whole = course !== "" && (path === null || path !== "");
+  const whole = course !== "" && (path === null || path !== "") && !CATCHALL.has(path === null ? "c:" + course : "m:" + course + "/" + path);
   if (!whole) return moveLessons(lessons.map(l => l.rel));
   const key = path === null ? "c:" + course : "m:" + course + "/" + path, label = path === null ? course : lessons[0].module;
   const nested = path !== null && allLessons().some(l => l.course === course && l.module_path.startsWith(path + "/"));

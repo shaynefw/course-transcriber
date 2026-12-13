@@ -25,6 +25,7 @@ import files_api as FA
 import organizer as ORG
 import snapshots as SN
 import transcribe as T
+import webdl as WD
 
 BASE = T.BASE
 SCRIPT = BASE / "transcribe.py"
@@ -185,6 +186,8 @@ def _web_stage(body):
     cmd = [str(DL_PY) if DL_PY.exists() else sys.executable, "-u", str(BASE / "webdl.py"), *urls, "--quality", q]
     if body.get("playlist"):
         cmd.append("--playlist")
+    if body.get("save") in ("video", "m4a", "mp3"):
+        cmd += ["--save", body["save"]]
     return {"mode": "download", "capture": "all", "label": "downloading", "cmd": cmd, "desc": f"{len(urls)} link(s)"}
 
 
@@ -201,9 +204,11 @@ def start(body):
         stages = [_web_stage(body)]
         if stages[0] is None:
             return False
-        if body.get("do_transcribe", True):
+        if body.get("save"):
+            pass                                        # "just download": no transcribing or snapshots
+        elif body.get("do_transcribe", True):
             stages.append(_transcribe_stage(body, only=WEB_COURSE))
-        if body.get("do_snapshots", True):
+        if not body.get("save") and body.get("do_snapshots", True):
             stages.append(_snapshot_stage(body.get("snap") or {}, only=WEB_COURSE))
     elif kind == "snapshots":
         stages = [_snapshot_stage(body)]
@@ -390,6 +395,7 @@ def open_path(what, name=""):
         "snapshots": SN.SNAP_DIR / name if name else SN.SNAP_DIR,
         "snapshots-visual": SN.VIS_DIR / name if name else SN.VIS_DIR,
         "webvideos": T.IN_DIR / WEB_COURSE,
+        "saved": WD.SAVE_DIR,
         "singlefiles": T.OUT_DIR / SINGLE_COURSE,
         "snapshots-combined": SN.COMBO_DIR / name if name else SN.COMBO_DIR,
         "snapfailed-combined": SN.COMBO_DIR / "_failed.log",
@@ -401,9 +407,32 @@ def open_path(what, name=""):
     if target is None or not target.exists():
         return False
     target = target.resolve()
-    if not any(root.resolve() in [target, *target.parents] for root in (T.OUT_DIR, SN.SNAP_DIR, SN.VIS_DIR, SN.COMBO_DIR, T.IN_DIR / WEB_COURSE)):
+    if not any(root.resolve() in [target, *target.parents] for root in (T.OUT_DIR, SN.SNAP_DIR, SN.VIS_DIR, SN.COMBO_DIR, T.IN_DIR / WEB_COURSE, WD.SAVE_DIR)):
         return False
     subprocess.Popen(["open", str(target)])
+    return True
+
+
+def list_saved(limit=40):
+    """Newest files in the "just download" folder."""
+    out = []
+    if WD.SAVE_DIR.is_dir():
+        for p in WD.SAVE_DIR.rglob("*"):
+            if p.name.startswith(".") or p.suffix in (".part", ".ytdl") or p.is_symlink() or not p.is_file():
+                continue
+            st = p.stat()
+            out.append({"rel": p.relative_to(WD.SAVE_DIR).as_posix(), "size": st.st_size, "time": st.st_mtime})
+    out.sort(key=lambda x: -x["time"])
+    return {"folder": str(WD.SAVE_DIR), "count": len(out), "files": out[:limit]}
+
+
+def reveal_saved(rel):
+    """Show one saved file in Finder (only inside the save folder)."""
+    base = WD.SAVE_DIR.resolve()
+    p = (base / rel).resolve()
+    if base not in p.parents or not p.is_file():
+        return False
+    subprocess.Popen(["open", "-R", str(p)])
     return True
 
 
@@ -516,6 +545,8 @@ class Handler(BaseHTTPRequestHandler):
                                                "findings": AI.rebuild_index() if AI.FIND_DIR.exists() else {"done": 0, "in-progress": 0, "not-started": 0, "total": 0}}))
         if path == "/api/sources":
             return self._send(200, json.dumps(FA.sources()))
+        if path == "/api/saved":
+            return self._send(200, json.dumps(list_saved()))
         if path == "/api/singles":
             return self._send(200, json.dumps(list_singles()))
         self._send(404, "{}")
@@ -598,6 +629,8 @@ class Handler(BaseHTTPRequestHandler):
                 res.update(ok=False, error="A job is running. Wait for it to finish first.")
             else:
                 res.update(names=clear_missing(bool(body.get("dry_run"))))
+        elif p == "/api/reveal-saved":
+            res["ok"] = reveal_saved(str(body.get("rel", "")))
         elif p == "/api/remove-single":
             res.update(ok=remove_single(str(body.get("name", ""))))
         elif p == "/api/pick-files":

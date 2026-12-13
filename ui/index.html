@@ -61,19 +61,23 @@
 
       <div class="sub" id="sub-web">
         <div class="box"><h3>WEB VIDEOS<span class="long"> (YOUTUBE AND OTHER LINKS)</span></h3>
+          <div class="seg" id="webSeg"><button data-wm="study">STUDY IT</button><button data-wm="save">JUST DOWNLOAD</button></div>
           <textarea id="urls" rows="4" placeholder="Paste one or more links, one per line (single videos or playlists)" spellcheck="false"></textarea>
           <div class="row mt">
-            <label>QUALITY <select id="wq"><option value="720">720P</option><option value="1080" selected>1080P</option><option value="best">BEST AVAILABLE</option></select></label>
+            <label id="wsaveWrap" hidden>SAVE AS <select id="wsave"><option value="m4a" selected>MUSIC / AUDIO ONLY (M4A)</option><option value="mp3">MUSIC / AUDIO ONLY (MP3)</option><option value="video">VIDEO (MP4)</option></select></label>
+            <label id="wqWrap">QUALITY <select id="wq"><option value="720">720P</option><option value="1080" selected>1080P</option><option value="best">BEST AVAILABLE</option></select></label>
             <label class="chk"><input type="checkbox" id="wpl"><span>WHOLE PLAYLIST IF A LINK IS A VIDEO INSIDE ONE</span></label>
           </div>
-          <div class="row mt">
+          <div class="row mt" id="wstudyRow">
             <label class="chk"><input type="checkbox" id="wtr" checked><span>TRANSCRIBE</span></label>
             <label class="chk"><input type="checkbox" id="wsn" checked><span>TAKE SNAPSHOTS (USES THE SNAPSHOTS TAB SETTINGS)</span></label>
           </div>
-          <p class="hint">Downloads to <b>videos/Web videos/&lt;playlist or channel&gt;/</b>, then runs the same steps on just those videos. The videos stay on disk so you can redo snapshots with other settings (delete them from the FILES tab when finished). Only download videos you're allowed to keep for personal study.</p>
-          <div class="row mt"><button class="btn primary" id="webgo" data-idle>DOWNLOAD &amp; PROCESS</button><button class="btn" id="o-web">OPEN DOWNLOADS</button><button class="btn ghost" id="upd" title="YouTube changes often; update the downloader if downloads start failing">UPDATE DOWNLOADER</button></div>
+          <p class="hint" id="wsaveHint" hidden>Saves to <b>Downloads/Transcriber Downloads/</b> on this Mac. Nothing is transcribed. Works with YouTube and many other sites; Instagram often refuses or needs a login, so some links there will fail. Only download what you're allowed to keep.</p>
+          <p class="hint" id="wstudyHint">Downloads to <b>videos/Web videos/&lt;playlist or channel&gt;/</b>, then runs the same steps on just those videos. The videos stay on disk so you can redo snapshots with other settings (delete them from the FILES tab when finished). Only download videos you're allowed to keep for personal study.</p>
+          <div class="row mt"><button class="btn primary" id="webgo" data-idle>DOWNLOAD &amp; PROCESS</button><button class="btn" id="o-web">OPEN DOWNLOADS</button><button class="btn" id="o-saved" hidden>OPEN FOLDER</button><button class="btn ghost" id="upd" title="YouTube changes often; update the downloader if downloads start failing">UPDATE DOWNLOADER</button></div>
         </div>
-        <div class="box"><h3>DOWNLOADED VIDEOS</h3><div id="webList" class="list empty">NOTHING DOWNLOADED YET</div></div>
+        <div class="box" id="webBox"><h3>DOWNLOADED VIDEOS</h3><div id="webList" class="list empty">NOTHING DOWNLOADED YET</div></div>
+        <div class="box" id="savedBox" hidden><h3>SAVED FILES</h3><div id="savedList" class="list empty">NOTHING SAVED YET</div></div>
       </div>
     </section>
 

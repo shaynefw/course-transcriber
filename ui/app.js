@@ -153,7 +153,7 @@ function render() {
   renderPending();
 
   /* when a job finishes: refresh what depends on it */
-  if (wasRunning && !run) { treeDirty = true; loadSingles(); loadTree(); loadSources(); }
+  if (wasRunning && !run) { treeDirty = true; loadSingles(); loadTree(); loadSources(); if (WEBMODE === "save") loadSaved(); }
   wasRunning = run;
 }
 $("#logToggle").onclick = () => {
@@ -226,10 +226,32 @@ $("#pickfiles").onclick = async () => {
 $("#webgo").onclick = async () => {
   const urls = $("#urls").value.split("\n").map(x => x.trim()).filter(Boolean);
   if (!urls.length) { toast("PASTE AT LEAST ONE LINK FIRST.", true); return; }
-  const r = await post("/api/start", { mode: "web", urls, quality: $("#wq").value, playlist: $("#wpl").checked, do_transcribe: $("#wtr").checked, do_snapshots: $("#wsn").checked, model: $("#model").value, english: $("#english").checked, snap: snapSettings() });
+  if (WEBMODE === "save") {          /* a panel started before an update would treat this as a study download */
+    try { await get("/api/saved"); } catch (e) { toast("QUIT THE APP AND OPEN IT AGAIN TO USE JUST DOWNLOAD (IT WAS UPDATED).", true); return; }
+  }
+  const r = await post("/api/start", { mode: "web", urls, save: WEBMODE === "save" ? $("#wsave").value : "", quality: $("#wq").value, playlist: $("#wpl").checked, do_transcribe: $("#wtr").checked, do_snapshots: $("#wsn").checked, model: $("#model").value, english: $("#english").checked, snap: snapSettings() });
   toast(r.ok ? "STARTED." : "COULDN'T START (ALREADY RUNNING, OR NO VALID HTTP/HTTPS LINKS).", !r.ok); poll();
 };
 $("#o-web").onclick = async () => { const r = await post("/api/open", { what: "webvideos" }); if (!r.ok) toast("NOTHING DOWNLOADED YET.", true); };
+let WEBMODE = store.get("webmode") === "save" ? "save" : "study";
+function webModeUI() {
+  const save = WEBMODE === "save";
+  $$("#webSeg button").forEach(b => b.classList.toggle("on", b.dataset.wm === WEBMODE));
+  $("#wsaveWrap").hidden = !save; $("#wqWrap").hidden = save && $("#wsave").value !== "video";
+  $("#wstudyRow").hidden = save; $("#wstudyHint").hidden = save; $("#wsaveHint").hidden = !save;
+  $("#o-web").hidden = save; $("#o-saved").hidden = !save; $("#webBox").hidden = save; $("#savedBox").hidden = !save;
+  $("#webgo").textContent = save ? "DOWNLOAD" : "DOWNLOAD & PROCESS";
+  if (save) loadSaved();
+}
+async function loadSaved() {
+  let s; try { s = await get("/api/saved"); } catch (e) { $("#savedList").textContent = "QUIT THE APP AND OPEN IT AGAIN TO USE JUST DOWNLOAD."; return; }
+  const el = $("#savedList"); el.classList.toggle("empty", !s.files.length);
+  el.innerHTML = s.files.length ? s.files.map(f => `<div class="item"><span class="nm">${esc(f.rel)}</span><span class="meta">${bytes(f.size)}</span><span class="acts"><button class="btn small" data-saved="${esc(f.rel)}">SHOW IN FINDER</button></span></div>`).join("") + (s.count > s.files.length ? `<p class="hint">${s.count - s.files.length} older files are in the folder.</p>` : "") : "NOTHING SAVED YET";
+}
+$("#webSeg").addEventListener("click", e => { const b = e.target.closest("[data-wm]"); if (b) { WEBMODE = b.dataset.wm; store.set("webmode", WEBMODE); webModeUI(); } });
+$("#wsave").addEventListener("change", webModeUI);
+$("#o-saved").onclick = async () => { const r = await post("/api/open", { what: "saved" }); if (!r.ok) toast("NOTHING SAVED YET.", true); };
+$("#savedList").addEventListener("click", e => { const b = e.target.closest("[data-saved]"); if (b) post("/api/reveal-saved", { rel: b.dataset.saved }); });
 $("#upd").onclick = async () => { toast("UPDATING THE DOWNLOADER…"); const r = await post("/api/update-downloader"); toast(r.ok ? "DOWNLOADER IS UP TO DATE (" + r.msg + ")." : "UPDATE FAILED: " + r.msg, !r.ok); };
 
 /* ============================== transcribe + snapshots ============================== */
@@ -836,6 +858,7 @@ function enhanceSelect(sel) {
   sel._dd = dd; DDS.push(dd); refresh();
 }
 $$("select").forEach(enhanceSelect);
+webModeUI();
 
 /* ============================== AI tab: prompt builder + notes ============================== */
 const AIQ = { course: "", module: "", lesson: "", folder: "", flesson: "", sub: true };

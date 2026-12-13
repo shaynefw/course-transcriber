@@ -6,7 +6,9 @@ steps treat them like any other course. Uses yt-dlp; nothing is uploaded anywher
 
 Usage:
     python3 webdl.py URL [URL ...] [--quality 720|1080|best] [--playlist]
+    python3 webdl.py URL [URL ...] --save video|m4a|mp3     (just download: no transcribing or snapshots)
 
+    --save       save the video (MP4) or only the audio to ~/Downloads/Transcriber Downloads/
     --playlist   if a link is a video *inside* a playlist, download the whole playlist
                  (default: just that one video)
 
@@ -24,6 +26,7 @@ import transcribe as T
 
 COURSE = "Web videos"                       # the "course" folder these land in
 DEST = T.IN_DIR / COURSE
+SAVE_DIR = Path.home() / "Downloads" / "Transcriber Downloads"      # "just download" files (outside videos/, never processed)
 ARCHIVE = DEST / ".downloaded.txt"          # yt-dlp's record of finished downloads
 SOURCES = DEST / "_sources.txt"             # title <tab> url <tab> channel <tab> date, for citing later
 # folder = playlist title, else channel name, else "Single videos"; files in a playlist keep their order
@@ -56,11 +59,65 @@ def height_format(q: str) -> str:
     return f"bv*[height<={q}]+ba/b[height<={q}]/b"
 
 
+def save_files(yt_dlp, base, links, kind, total):
+    """Just download (--save). links = [(url, is_playlist)]; yt-dlp walks each link itself, so playlists and
+    posts holding several videos get their own folder and every file is counted once."""
+    base = {k: v for k, v in base.items() if k not in ("download_archive", "outtmpl")}
+    base["paths"] = {"home": str(SAVE_DIR)}
+    if kind == "video":
+        base["format_sort"] = ["res", "vcodec:h264", "acodec:m4a"]        # plays in QuickTime where the site offers it
+    else:
+        base["format"] = "bestaudio[ext=m4a]/bestaudio/best" if kind == "m4a" else "bestaudio/best"
+        base.pop("merge_output_format", None)
+        base["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": kind, "preferredquality": "0"},
+                                  {"key": "FFmpegMetadata"}]
+    state = {"i": 0, "last": -1, "seen": None, "ok": 0}
+    t0 = time.time()
+
+    def hook(d):
+        info = d.get("info_dict") or {}
+        key = (info.get("id"), info.get("playlist_index"), info.get("title"))
+        if key != state["seen"]:
+            state["seen"], state["last"] = key, -1
+            print(f"\n>> Downloads/{info.get('title') or 'file'}", flush=True)
+        size = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
+        if d["status"] == "downloading" and size:
+            frac = d.get("downloaded_bytes", 0) / size
+            pct = int(frac * 100)
+            if pct != state["last"]:
+                state["last"] = pct
+                T.progress_tick(Path(f"{state['i']}"), frac * 0.9)    # leave the rest for converting
+                if pct % 10 == 0:
+                    print(f"   {pct}%", flush=True)
+
+    def finished(path):                                        # runs once per file, after any converting
+        p = Path(path)
+        if p.is_file() and (kind == "video" or p.suffix.lower() == "." + kind):
+            state["ok"] += 1
+            print(f"   done in {int(time.time() - t0)}s total, saved: {p.name}", flush=True)     # the panel counts "done in"
+        T.progress_finish(Path(f"{state['i']}"))
+        state["i"] += 1
+
+    for url, is_list in links:
+        # names: just the title for YouTube; other sites repeat titles ("Video by ..."), so add the id there
+        name = "%(title).150B" + ("" if "youtu" in url else " [%(id)s]") + ".%(ext)s"
+        tmpl = ("%(playlist_title,playlist_id|Playlist)s/%(playlist_index)s - " if is_list else "") + name
+        try:
+            with yt_dlp.YoutubeDL({**base, "outtmpl": tmpl, "progress_hooks": [hook], "post_hooks": [finished]}) as ydl:
+                ydl.download([url])
+        except Exception as ex:                                # keep going if one link is bad
+            print(f"   FAILED: {type(ex).__name__}: {str(ex)[:200]}", flush=True)
+    print(f"\n{state['ok']} saved, {max(total - state['ok'], 0)} failed.")
+    print(f"Saved in: {SAVE_DIR}")
+    print("\nAll done.")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Download web videos for transcribing")
     ap.add_argument("urls", nargs="+")
     ap.add_argument("--quality", default="1080", choices=["720", "1080", "best"])
     ap.add_argument("--playlist", action="store_true")
+    ap.add_argument("--save", choices=["video", "m4a", "mp3"])
     args = ap.parse_args()
 
     try:
@@ -73,7 +130,9 @@ def main():
     except Exception:
         ffmpeg = None
 
-    DEST.mkdir(parents=True, exist_ok=True)
+    if args.save in ("m4a", "mp3") and not ffmpeg:
+        sys.exit("Audio only needs ffmpeg. Run setup-downloader.command (it installs a private copy).")
+    (SAVE_DIR if args.save else DEST).mkdir(parents=True, exist_ok=True)
     urls = [u.strip() for u in args.urls if u.strip().lower().startswith(("http://", "https://"))]
     if not urls:
         sys.exit("No valid links (they must start with http:// or https://).")
@@ -90,6 +149,7 @@ def main():
 
     # ---- pass 1: find out what the links contain (no downloading), so we can show "3 of 12"
     entries = []
+    links = []                                     # (url, is it a playlist / several videos) for --save
     # (the check ignores the already-downloaded list, so repeat runs say "already had" instead of "nothing found")
     check = {k: v for k, v in base.items() if k != "download_archive"}
     with yt_dlp.YoutubeDL({**check, "extract_flat": "in_playlist", "skip_download": True}) as ydl:
@@ -98,6 +158,7 @@ def main():
             info = ydl.extract_info(u, download=False)
             if not info:
                 continue
+            links.append((u, info.get("_type") == "playlist"))
             if info.get("_type") == "playlist":
                 entries += [e for e in (info.get("entries") or []) if e]
             else:
@@ -109,6 +170,8 @@ def main():
     print(f"{len(entries)} video(s) to download", flush=True)
     labels = {Path(f"{i}"): 1.0 for i in range(len(entries))}
     T.progress_plan(labels)
+    if args.save:
+        return save_files(yt_dlp, base, links, args.save, len(entries))
 
     # ---- pass 2: download one at a time
     state = {"i": -1, "title": "", "last": -1, "got": False}
